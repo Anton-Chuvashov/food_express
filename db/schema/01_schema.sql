@@ -1,8 +1,9 @@
 -- Практическое задание 2. Студент: Чувашов А.А.
 
---Задание 1. Создание схемы, типов и таблиц (FOOD-101).
+-- FOOD-101. Создание схемы, типов и таблиц.
+drop schema if exists chuvashov_food cascade;
 create schema chuvashov_food;
-set search_path to chuvashov_food, public;
+set search_path to chuvashov_food, exts, public;
 
 create extension if not exists "uuid-ossp";
 

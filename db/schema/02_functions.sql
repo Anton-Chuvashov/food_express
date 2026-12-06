@@ -1,7 +1,5 @@
--- Практическое задание 2. Студент: Чувашов А.А.
-
---Задание 2. Генератор тестовых данных (FOOD-102).
-set search_path to chuvashov_food, public;
+-- FOOD-102. Генератор тестовых данных.
+set search_path to chuvashov_food, exts, public;
 create or replace procedure insert_test_data(value int)
 language plpgsql as $$
 declare
@@ -74,3 +72,60 @@ begin
     end loop;
 end;
 $$;
+
+-- FOOD-103. Удаление тестовых данных.
+create or replace procedure erase_test_data()
+language plpgsql as $$
+begin
+    truncate table review, payment, order_structure, "order", courier_pay, product, product_category, restaurant, courier, client_address, address, client cascade;
+end;
+$$;
+
+-- FOOD-104. Процедура добавления блюда.
+create or replace procedure add_product(
+    p_name varchar,
+    p_cat_id uuid,
+    p_price numeric,
+    p_rest_id uuid,
+    p_status product_status,
+    p_desc text default null,
+    p_photo text default null
+)
+language plpgsql as $$
+begin
+    insert into product (product_name, product_category_id, price, restaurant_id, status, description, photo_url)
+    values (p_name, p_cat_id, p_price, p_rest_id, p_status, p_desc, p_photo);
+exception
+    when foreign_key_violation then
+        raise exception 'Ошибка: Указанный ресторан или категория не существуют.';
+    when check_violation then
+        raise exception 'Ошибка: Цена не может быть отрицательной.';
+end;
+$$;
+
+-- FOOD-105. Триггер пересчёта рейтинга.
+create or replace function rating_change() returns trigger
+language plpgsql as $$
+begin
+    if tg_op = 'DELETE' then
+        if old.entity_type = 'блюдо' then
+            update product set rating = (select avg(rating) from review where entity_type = 'блюдо' and entity_id = old.entity_id) where product_id = old.entity_id;
+        elsif old.entity_type = 'ресторан' then
+            update restaurant set rating = (select avg(rating) from review where entity_type = 'ресторан' and entity_id = old.entity_id) where restaurant_id = old.entity_id;
+        end if;
+        return old;
+    else
+        if new.entity_type = 'блюдо' then
+            update product set rating = (select avg(rating) from review where entity_type = 'блюдо' and entity_id = new.entity_id) where product_id = new.entity_id;
+        elsif new.entity_type = 'ресторан' then
+            update restaurant set rating = (select avg(rating) from review where entity_type = 'ресторан' and entity_id = new.entity_id) where restaurant_id = new.entity_id;
+        end if;
+        return new;
+    end if;
+end;
+$$;
+
+drop trigger if exists trg_rating_change on review;
+create trigger trg_rating_change
+after insert or update or delete on review
+for each row execute function rating_change();
